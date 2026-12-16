@@ -203,7 +203,13 @@ class TestKernelConfigs(TestCase):
             ("bucketize", _bucketize, (4096,), "bucketize_binary_search"),
             ("subgraph", _cond_softmax, (64, 128), "def true_graph_0("),
             ("split_scan", lambda x: x.abs().cumsum(0), (2**20,), "split_scan("),
-            ("foreach", _foreach, (64, 128), "foreach("),
+            (
+                "foreach",
+                _foreach,
+                (64, 128),
+                "foreach(",
+                {"max_autotune_foreach": True},
+            ),
             (
                 "mix_order_reduction",
                 _mix_order,
