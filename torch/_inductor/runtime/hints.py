@@ -14,6 +14,7 @@ from torch.utils._triton import has_triton_package
 # launches with (written by _KernelConfigs in codegen/wrapper.py, read by
 # cached_autotune).
 KERNEL_CONFIGS_NAME = "KERNEL_CONFIGS"
+REDUCTION_ORDER_NAME = "REDUCTION_ORDER"
 
 
 # The following maximums only apply to runtime autotuning, when using FixedTritonConfig one may see larger values
@@ -407,6 +408,13 @@ class InductorMeta(typing.TypedDict, total=False):
     # the combo kernel no-bench check, which fuses a sub-kernel only if its
     # heuristic returns at most 2 configs.
     skip_extra_autotune_configs: bool
+    # Config-derived: reductions read the module's REDUCTION_ORDER global.
+    per_kernel_reduction_order: bool
+    # Per-kernel codegen flag (emitted when per_kernel_reduction_order is on).
+    has_welford: bool
+    # Set by CachingAutotunerPlugin.prepare_reduction_autotune to request
+    # INNER_TREE ordering, enable_fp_fusion=False, and a salted configs_hash.
+    reduction_order_strict: bool
 
     # Injected at runtime (CachingAutotuner, reduction heuristics, combo kernels)
     warp_size: int | None
