@@ -2540,6 +2540,36 @@ class Kernel(CodeGen, Generic[CSEVariableType]):
         # tlparse show which version ran.
         self.dual_index_dtype_version: str | None = None
 
+    @property
+    def compile_on_first_launch(self) -> bool:
+        """Whether the Triton backend compiles this kernel on its first launch rather
+        than with the rest of the graph's kernels. True for the int64 version of a
+        dual kernel: it only runs once a size passes int32, which most graphs never
+        see, so compiling it up front would only add compile time.
+
+        Not when the output is meant to need no compilation when it runs:
+        - A compile saved into a precompile artifact, which torch._functorch.config.
+          bundled_autograd_cache marks: precompile capture, torch.compile's AOT
+          compile, standalone_compile with aot. The artifact ships the kernels its
+          compile compiled, and a kernel compiled on its first launch, even during
+          the capture, is not one of them. Such a compile does not use the FX graph
+          cache, and its AOTAutograd cache key includes that config, so a cached
+          compile whose int64 version was left for its first launch is not reused
+          for an artifact. torch._dynamo.config.caching_precompile also bundles
+          compiles, but only as a cache: compiling is still allowed where it is
+          loaded, so the int64 version can compile there on its first launch.
+          Precompile capture leaves triton.autotune_at_compile_time off when
+          incremental autotuning tunes kernels at replay, so the next check does not
+          cover it.
+        - triton.autotune_at_compile_time, whose autotune block compiles every kernel
+          with the graph. Dual kernels are not built in that mode yet, so this check
+          only takes effect once they are."""
+        return (
+            self.dual_index_dtype_version == "i64"
+            and not config.triton.autotune_at_compile_time
+            and not torch._functorch.config.bundled_autograd_cache
+        )
+
     @contextlib.contextmanager
     def set_current_node(self, node: SchedulerNode) -> Iterator[None]:
         prior = self.current_node
